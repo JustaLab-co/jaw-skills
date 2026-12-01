@@ -168,3 +168,42 @@ test('--refresh-hosted rewrites the manifest from origin/main by default', () =>
     JSON.stringify({ source: `jaw-agent@${main}`, tools: ['jaw_alpha', 'jaw_beta'] }, null, 2) + '\n',
   );
 });
+
+const writeManifest = (manifest) => (copy) =>
+  writeFileSync(join(copy, 'scripts/hosted-tools.json'), JSON.stringify(manifest, null, 2) + '\n');
+
+test('--check-hosted exits 1 and names tools jaw-agent serves that the manifest lacks', () => {
+  const { dir, head } = jawAgentRepo();
+  const { status, stdout, stderr } = run(['--check-hosted', dir, 'HEAD'], {
+    edit: writeManifest({ source: 'jaw-agent@0000000', tools: ['jaw_alpha'] }),
+  });
+  assert.deepEqual({ status, stdout, stderr }, {
+    status: 1,
+    stdout: '',
+    stderr:
+      `scripts/hosted-tools.json: served by jaw-agent@${head} but not in the manifest: jaw_beta, jaw_gamma\n` +
+      'Run --refresh-hosted and update jaw-cli/rules/hosted-mcp.md to match.\n',
+  });
+});
+
+test('--check-hosted exits 1 and names manifest tools jaw-agent no longer serves', () => {
+  const { dir, head } = jawAgentRepo();
+  const { status, stdout, stderr } = run(['--check-hosted', dir, 'HEAD'], {
+    edit: writeManifest({ source: 'jaw-agent@0000000', tools: ['jaw_alpha', 'jaw_beta', 'jaw_gamma', 'jaw_gone'] }),
+  });
+  assert.deepEqual({ status, stdout, stderr }, {
+    status: 1,
+    stdout: '',
+    stderr:
+      `scripts/hosted-tools.json: in the manifest but not served by jaw-agent@${head}: jaw_gone\n` +
+      'Run --refresh-hosted and update jaw-cli/rules/hosted-mcp.md to match.\n',
+  });
+});
+
+test('--check-hosted exits 0 against origin/main when only the source commit differs', () => {
+  const { dir, main } = jawAgentRepo();
+  const { status, stdout, stderr } = run(['--check-hosted', dir], {
+    edit: writeManifest({ source: 'jaw-agent@0000000', tools: ['jaw_alpha', 'jaw_beta'] }),
+  });
+  assert.deepEqual({ status, stdout, stderr }, { status: 0, stdout: `ok: 2 hosted tools match jaw-agent@${main}\n`, stderr: '' });
+});
