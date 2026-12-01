@@ -7,7 +7,7 @@ description: Usage guide for the JAW CLI (@jaw.id/cli), its local MCP server, an
 
 A terminal interface, a local MCP server and a hosted MCP server for JAW.id passkey-authenticated smart accounts.
 
-Written against `@jaw.id/cli@0.12.3` and the hosted server as it stood at that release. In the jaw-skills repo, `scripts/check-tools.mjs` fails when either server's tools and these docs disagree.
+Written against `@jaw.id/cli@0.13.1` and the hosted server as it stood at that release. In the jaw-skills repo, `scripts/check-tools.mjs` fails when either server's tools and these docs disagree.
 
 ## When to use
 
