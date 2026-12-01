@@ -7,7 +7,7 @@ description: Usage guide for the JAW CLI (@jaw.id/cli), its local MCP server, an
 
 A terminal interface, a local MCP server and a hosted MCP server for JAW.id passkey-authenticated smart accounts.
 
-Written against `@jaw.id/cli@0.13.1` and the hosted server as it stood at that release. In the jaw-skills repo, `scripts/check-tools.mjs` fails when either server's tools and these docs disagree.
+Written against `@jaw.id/cli@0.13.1` and the hosted server at the jaw-agent commit that `scripts/hosted-tools.json` records in the jaw-skills repo. There, `scripts/check-tools.mjs` fails when either server's tools and these docs disagree.
 
 ## When to use
 
@@ -67,13 +67,13 @@ Any JAW.id RPC method. `params` is a JSON string.
 
 ```bash
 # Grant a session that can pay for APIs: a USDC transfer capped per period
-jaw session setup --chain 8453 --x402 --limit 25/day --expiry 14
+jaw session setup --chain 8453 --x402 --limit 25/day --expiry 14 --note "Pays for web searches while I research"
 
 # Grant a hand-written permission instead
 jaw session setup --chain 8453 --permissions ./permissions.json
 
 # Add to what the session already holds
-jaw session add --x402 --limit 50/day
+jaw session add --x402 --limit 50/day --note "Pays for web searches and data APIs"
 
 # What the session is, and what the chain says about its permission
 jaw session status

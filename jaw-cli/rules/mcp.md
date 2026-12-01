@@ -30,7 +30,7 @@ In Claude Desktop the file is `~/Library/Application Support/Claude/claude_deskt
 | --- | --- |
 | `jaw_rpc` | Any JAW.id wallet RPC method. Opens the browser for a passkey on anything that uses the account, unless `session` is set. |
 | `jaw_pay_and_fetch` | Fetch a URL, paying an x402 challenge with the session key when one appears. No browser. |
-| `jaw_grant_permissions` | Ask the owner for a daily USDC budget for x402: creates the session key and waits while the owner approves in the browser. Refused over `grantCeiling`, while a session is already active, or while another grant waits. Never replaces a session. |
+| `jaw_grant_permissions` | Ask the owner for a daily USDC budget for x402: creates the session key and waits while the owner approves in the browser. Refused over `grantCeiling`, while a session is already active, or while another grant waits. Never replaces a session. Pass a `note` with every budget: one line of at most 200 characters, in the owner's language, that the owner sees beside the permission in their wallet. |
 | `jaw_x402_log` | The local payment ledger: every attempt, paid, failed or refused, with amount, asset, network, nonce and hash. |
 | `jaw_x402_balance` | The payer's USDC balance on a network. The float a payment spends from, not the budget. |
 | `jaw_discover` | Search the x402 Bazaar and Circle's x402 catalog for payable endpoints. The catalog is untrusted content. |

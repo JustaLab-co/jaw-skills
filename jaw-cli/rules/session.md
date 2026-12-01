@@ -31,10 +31,12 @@ If the session address holds no USDC at all, the first send fails while sizing t
 
 ```bash
 # The preset: a USDC transfer, capped per period, for paying APIs
-jaw session setup --chain 8453 --x402 --limit 25/day --expiry 14
+jaw session setup --chain 8453 --x402 --limit 25/day --expiry 14 --note "Pays for web searches while I research"
 ```
 
 `--x402` builds the permission from the asset registry, so the USDC address and the function signature are not written by hand.
+
+`--note` is what the owner sees beside the permission in their wallet: one plain line of at most 200 characters. A longer or multi-line note is refused before the browser opens. Pass one with every grant.
 
 ```bash
 # A hand-written scope instead
@@ -54,10 +56,10 @@ A grant is refused when it asks for more than that allowance, or when it resets 
 ### Adding to a session
 
 ```bash
-jaw session add --x402 --limit 50/day
+jaw session add --x402 --limit 50/day --note "Pays for web searches and data APIs"
 ```
 
-One approval to grant the union, one to revoke the old permission. `createdAt` is preserved, so adding a capability does not hand back a fresh session budget.
+One approval to grant the union, one to revoke the old permission. The old permission's note is not carried over, so pass a `--note` that describes the whole permission after the add. `createdAt` is preserved, so adding a capability does not hand back a fresh session budget.
 
 ### What session mode signs
 
