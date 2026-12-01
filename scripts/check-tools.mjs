@@ -9,6 +9,10 @@
 //     Rewrites hosted-tools.json from the hosted server's source at ref
 //     (default origin/main). The hosted server needs OAuth and its source is
 //     private, so the manifest is the copy this public repo can check against.
+//
+//   node scripts/check-tools.mjs --check-hosted <jaw-agent checkout> [ref]
+//     Fails when hosted-tools.json lists other tools than the source at ref.
+//     Only the names count: the source commit moves on every jaw-agent push.
 import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -103,10 +107,29 @@ export function sourceTools(dir, ref) {
   return { source: `jaw-agent@${git('rev-parse', '--short', ref).trim()}`, tools: tools.sort() };
 }
 
+function checkHosted(manifest, served) {
+  const { missing, extra } = compare(new Set(manifest.tools), served.tools);
+  const problems = [];
+  if (missing.length) problems.push(`scripts/hosted-tools.json: served by ${served.source} but not in the manifest: ${missing.join(', ')}`);
+  if (extra.length) problems.push(`scripts/hosted-tools.json: in the manifest but not served by ${served.source}: ${extra.join(', ')}`);
+  return problems;
+}
+
 async function main([flag, dir, ref = 'origin/main']) {
   if (flag === '--refresh-hosted') {
     writeFileSync(MANIFEST, JSON.stringify(sourceTools(dir, ref), null, 2) + '\n');
     return 0;
+  }
+  if (flag === '--check-hosted') {
+    const served = sourceTools(dir, ref);
+    const problems = checkHosted(JSON.parse(readFileSync(MANIFEST, 'utf8')), served);
+    if (!problems.length) {
+      console.log(`ok: ${served.tools.length} hosted tools match ${served.source}`);
+      return 0;
+    }
+    for (const p of problems) console.error(p);
+    console.error('Run --refresh-hosted and update jaw-cli/rules/hosted-mcp.md to match.');
+    return 1;
   }
   // Transitive dependencies must be a week old; JAW's own packages are exempt
   // so the check can follow a release the day it ships.
