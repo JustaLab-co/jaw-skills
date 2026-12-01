@@ -47,7 +47,9 @@ Limits below are what the server enforced when this was written. The tool's own 
 | `jaw_get_token_price` | Read the USD price and 24 hour change of well-known coins. A price informs the owner; it is never an amount to send. |
 | `jaw_simulate_calls` | Dry-run up to 100 calls and 40,000 bytes of calldata. Run it before `jaw_send_calls` and before every `jaw_session_execute`. |
 | `jaw_prepare_calls` | Build calldata from a function signature and arguments, in the shape `jaw_send_calls` takes, at most 24,576 bytes per call. Sends nothing. |
+| `jaw_find_recipe` | Find a tested guide for a common task such as lending or consolidating tokens, with the addresses and calls it expects on one network. Use it before building calls for such a task; when none fits, build them yourself. |
 | `jaw_session_history` | See what this connection paid and ran on its own. |
+| `jaw_list_requests` | List what this connection asked the owner for, newest first, with type, status and times. A status that is not final may have moved: read it with `jaw_get_request`. |
 
 **Requests the owner approves.** Each returns a link to show on its own line, then the agent follows it with the tool below. A request waits up to 30 minutes for the owner; a swap waits only as long as its quote holds.
 
@@ -73,6 +75,8 @@ Swaps, `jaw_find_token` and `jaw_get_token_price` need a swap provider on the se
 | `jaw_get_grant_status` | `jaw_grant_permissions`, and returns the permission id |
 | `jaw_get_add_account_status` | `jaw_add_account` |
 | `jaw_swap_status` | `jaw_swap`, through approval, deposit and fill, to completed, refunded or failed |
+| `jaw_get_request` | Any of the five requests above, by the id its tool returned, with one status for every type. Takes `waitSeconds` like the first four. |
+| `jaw_swap_cancel` | `jaw_swap`, to cancel one still waiting for the owner so a new swap can start. Once the wallet was asked to send the deposit it answers `swap_may_be_sent`: follow it with `jaw_swap_status` instead. |
 
 **Paid web services and runs under a permission.** No approval each time. Paying and running need `wallet:permissions`; quoting a plain GET and searching need only `wallet:read`.
 

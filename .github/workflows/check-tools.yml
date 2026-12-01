@@ -34,3 +34,34 @@ jobs:
             echo "::error::jaw-cli/SKILL.md pins @jaw.id/cli@$pinned, npm has $latest. Bump the pin and run the check."
             exit 1
           fi
+
+  # jaw-agent is private, so the weekly run reads it with a token from the
+  # GitHub App that jaw-agent uses for jaw-recipes, scoped to one repo, read only.
+  hosted:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Token to read jaw-agent
+        id: jaw-agent-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.JAW_RECIPES_APP_ID }}
+          private-key: ${{ secrets.JAW_RECIPES_APP_PRIVATE_KEY }}
+          owner: JustaLab-co
+          repositories: jaw-agent
+          permission-contents: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: JustaLab-co/jaw-agent
+          token: ${{ steps.jaw-agent-token.outputs.token }}
+          path: jaw-agent
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Hosted manifest matches jaw-agent main
+        run: node scripts/check-tools.mjs --check-hosted jaw-agent HEAD
