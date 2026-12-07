@@ -89,7 +89,11 @@ Outcome unknown: <method> reached an approval page that was then replaced, so it
 The owner may have approved the call on the first page before it was replaced, so the transaction may already be on chain. The CLI never resends these methods to the new page, and you should not either until you know what happened:
 
 1. Look for the call in `jaw rpc call wallet_getCallsHistory -o json`, or check the balance or contract state it would have changed.
-2. If it is there, do not send it again: wait on its status if it is still pending (`100`). Send it once more only when it is not there and the state it would have changed is unchanged.
+2. If it is there, act on its `status`:
+   - `100`: still pending. Poll it with `wallet_getCallsStatus` and do not send it again.
+   - `200`: it went through. Never send it again.
+   - `400` or `500`: it failed offchain or reverted onchain and changed nothing. You can send it again.
+3. If it is not there, send it once more only when the state it would have changed is unchanged.
 
 ### Get transaction history
 
