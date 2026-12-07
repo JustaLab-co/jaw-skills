@@ -78,6 +78,19 @@ jaw rpc call wallet_getCallsStatus '"0xBATCH_ID"' -o json
 
 EIP-5792 status codes: `100` = pending, `200` = completed, `400` = offchain failure, `500` = onchain revert.
 
+### Outcome unknown
+
+If another page replaces the approval page while `wallet_sendCalls` or `eth_sendTransaction` waits for it, the CLI fails with:
+
+```
+Outcome unknown: <method> reached an approval page that was then replaced, so it may already have been carried out. Check the account before retrying.
+```
+
+The owner may have approved the call on the first page before it was replaced, so the transaction may already be on chain. The CLI never resends these methods to the new page, and you should not either until you know what happened:
+
+1. Look for the call in `jaw rpc call wallet_getCallsHistory -o json`, or check the balance or contract state it would have changed.
+2. If it is there, do not send it again: wait on its status if it is still pending (`100`). Send it once more only when it is not there and the state it would have changed is unchanged.
+
 ### Get transaction history
 
 ```bash
@@ -114,4 +127,5 @@ All the same patterns work, batching and ERC-20 included: add `--session`. See <
 - You MUST pass `-o json` when the output will be parsed programmatically
 - Do NOT send `value` for ERC-20 transfers — the token amount goes in the ABI-encoded `data`, not `value`
 - Do NOT omit `"to"` for contract calls — it is always required
+- Do NOT resend a call that failed with `Outcome unknown`. Check the account first, see above
 - When using `--session`, do NOT pass `permissionId` manually — it is auto-injected from session config

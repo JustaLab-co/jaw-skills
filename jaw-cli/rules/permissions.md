@@ -75,3 +75,4 @@ jaw rpc call wallet_revokePermissions \
 - You MUST store the returned `permissionId` to revoke the permission later
 - For `wallet_revokePermissions`, pass `id` (not `permissionId`) in the revoke object
 - You MUST pass `-y` in AI agent contexts to skip confirmation prompts
+- On `Outcome unknown` from a grant or revoke, the approval page was replaced and the change may already be on chain. Run `wallet_getPermissions` before trying again, never resend blindly

@@ -98,6 +98,7 @@ The keystore holds the private key as plaintext hex at mode `0600`, inside a dir
 | Keystore and session config disagree | `Session key derives <A>, but the stored session address is <B>.` Recreate the session. |
 | A session from an older CLI | A message naming the separate session address and telling you to run setup again |
 | The session holds no USDC | `Could not size the ERC-20 paymaster approval ...` followed by the address to fund |
+| The approval page is replaced while a send, grant or revoke waits, setup's grant included | `Outcome unknown: <method> reached an approval page that was then replaced, so it may already have been carried out.` Check the account before retrying, see <rules/transactions.md> |
 | Setup over an existing session, non-TTY stdin, no `--yes` | Refused upfront rather than risking a prompt that mutates on-chain state |
 
 All errors exit non-zero. Match on a substring rather than the whole message.
