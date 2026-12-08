@@ -92,7 +92,9 @@ The owner may have approved the call on the first page before it was replaced, s
 2. If it is there, act on its `status`:
    - `100`: still pending. Poll it with `wallet_getCallsStatus` and do not send it again.
    - `200`: it went through. Never send it again.
-   - `400` or `500`: it failed offchain or reverted onchain and changed nothing. You can send it again.
+   - `500`: it was included onchain and reverted, and its gas was paid. Sent again unchanged, it will usually revert for the same reason and pay gas again. Find out why it reverted before sending anything.
+
+   `wallet_getCallsHistory` only reports `100`, `200` and `500`. A `400` comes from `wallet_getCallsStatus` and means the call failed offchain and was never included, so nothing changed and you can send it again.
 3. If it is not there, send it once more only when the state it would have changed is unchanged.
 
 ### Get transaction history

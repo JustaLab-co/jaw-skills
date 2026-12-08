@@ -51,7 +51,7 @@ Returns an object including a `permissionId` that can be used to revoke the perm
 jaw rpc call wallet_getPermissions -o json
 ```
 
-Returns an array of active permission objects, each with a `permissionId`, spender, expiry, and permission details.
+Returns an array of active permission objects. Each has `permissionId`, `account`, `spender`, `start`, `end`, `calls`, `spends`, `chainId`, and `note` when one was given. There is no `expiry` field: the expiry you granted is `end`, in Unix seconds.
 
 ### Revoke a permission
 
@@ -69,10 +69,15 @@ If another page replaces the approval page while `wallet_grantPermissions` or `w
 
 `jaw session setup` saves the session key only after the grant returns. If the owner approved on the replaced page, a live permission, prefunded transfer included, now belongs to a session address whose key was never saved, and `jaw session revoke` does not know about it. Running setup again leaves two live permissions.
 
-1. List the live permissions with `jaw rpc call wallet_getPermissions -o json`, and the saved session with `jaw session status -o json`.
-2. After `jaw rpc call wallet_grantPermissions`, a permission for the spender and expiry you asked for means the grant went through. Store its `permissionId` and do not grant again.
-3. After `jaw session setup` or `jaw session add`, a permission that the saved session does not name (its `permissionId` or `orphanedPermissions`) and that you did not grant with `jaw rpc call` came from the failed call. Revoke it by `id` before running the command again.
-4. After a revoke, a permission no longer listed was revoked. Revoke again only if it is still there.
+1. List the live permissions with `jaw rpc call wallet_getPermissions -o json`, and the saved session with `jaw session status -o json`. If status prints ``No session configured. Run `jaw session setup`.`` instead of JSON, there is no saved session, so it names no permission and no session address.
+2. After `jaw rpc call wallet_grantPermissions`, a permission whose `spender` is the one you asked for and whose `end` equals the `expiry` you passed means the grant went through. Store its `permissionId` and do not grant again.
+3. After `jaw session setup` or `jaw session add`, find the leftover by what the failed command asked for, never by elimination. `wallet_getPermissions` lists every permission on the account, including ones granted by a dApp, from another machine or through the MCP `jaw_rpc_call` tool.
+   - `jaw session add`: the leftover's `spender` is the saved `sessionAddress`, its `end` is the saved `expiry`, and its `permissionId` is neither the saved `permissionId` nor one in `orphanedPermissions`.
+   - `jaw session setup`: the leftover's `start` falls within the failed run, its `end` is about `--expiry` days after that (`sessionExpiry` from the config, or 7, when the flag was not passed), and its `calls`, `spends` and `note` match what setup asked for. Its `spender` is usually a new session address that was never saved.
+
+   Revoke a match by `id` before running the command again. Do not revoke a permission for another spender only because the saved session does not name it. When unsure, show it to the owner and let them decide.
+4. After `jaw rpc call wallet_revokePermissions`, a permission no longer listed was revoked. Revoke again only if it is still there.
+5. After `jaw session revoke`, look up each id in its `failed` list in `wallet_getPermissions`. If any is still listed, run `jaw session revoke` again. If every one is gone, the revokes went through, but the CLI kept the local session because they failed. Run `jaw session revoke --force -o json -y` to delete it, so that a later `jaw session setup` does not carry those ids over as permissions to revoke.
 
 ### Key rules
 
