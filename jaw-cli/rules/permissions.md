@@ -71,14 +71,31 @@ If another page replaces the approval page while `wallet_grantPermissions` or `w
 
 1. List the live permissions with `jaw rpc call wallet_getPermissions -o json`, and the saved session with `jaw session status -o json`. If status prints ``No session configured. Run `jaw session setup`.`` instead of JSON, there is no saved session, so it names no permission and no session address.
 
-   `wallet_getPermissions` lists what the wallet stored, and the wallet stores a grant only after its transaction is mined, and removes a revoked one only after the revoke transaction is. The replaced page can stop it between the two, so the list can miss a grant that landed on chain, and `wallet_revokePermissions` cannot revoke that one by `id`, since it reads the permission from the same store. It can also still show a permission whose revoke landed. Check on chain too. For the saved session's own permission, read `permissionOnChain` in the status JSON (`active`, `revoked`, `unapproved`, `mismatch` or `unknown`). `stillLiveOnChain` in the same JSON is not a chain read: it lists the saved orphaned permissions whose expiry has not passed, and one of them can already be revoked. For any other permission, list the account's batches on the permission's `chainId`, newest first, and read the receipt of each batch with status `200`:
+   `wallet_getPermissions` lists what the wallet stored, and the wallet stores a grant only after its transaction is mined, and removes a revoked one only after the revoke transaction is. The replaced page can stop it between the two, so the list can miss a grant that landed on chain, and `wallet_revokePermissions` cannot revoke that one by `id`, since it reads the permission from the same store. It can also still show a permission whose revoke landed. Check on chain too. For the saved session's own permission, read `permissionOnChain` in the status JSON (`active`, `revoked`, `unapproved`, `mismatch` or `unknown`). `stillLiveOnChain` in the same JSON is not a chain read: it lists the saved orphaned permissions whose expiry has not passed, and one of them can already be revoked. For any other permission, list the account's batches on the permission's `chainId`, newest first, and read the receipt of each batch with status `200`. `wallet_getPermissions` returns `chainId` in hex, and both `-c` and the history filter take a decimal number, so convert it first (`0x14a34` is `84532`):
 
    ```bash
    jaw rpc call wallet_getCallsHistory '[{"chainId":84532,"limit":100}]' -o json
    jaw rpc call eth_getTransactionReceipt '["0xTRANSACTION_HASH"]' -c 84532 -o json
    ```
 
-   Without `limit`, history returns 20 batches, and without `chainId` it mixes every chain. A batch with status `100` has no transaction yet. Pass `-c` with the batch's `chainId`, or the receipt is looked up on the default chain and not found. In a receipt, a log from the permission manager `0xf1b40E3D5701C04d86F7828f0EB367B9C90901D8` whose second topic is the `permissionId` records its grant when the first topic is `0x84b07255c6c3e177513e059044c77d305a6aecf39fbe512d64dcd3cebb59d5ea` (`PermissionApproved`), and its revoke when it is `0x4e675315fe96944f365f4da1440d600a41b31e9484ae6cc0fd9fc7cd4773af67` (`PermissionRevoked`). The manager emits other events with the same second topic, so match both topics. Finding no match in the batches you read does not prove that nothing landed.
+   Without `limit`, history returns 20 batches, and without `chainId` it mixes every chain. Pass `-c` with the batch's `chainId`, or the receipt is looked up on the default chain and not found. In a receipt, a log from the permission manager `0xf1b40E3D5701C04d86F7828f0EB367B9C90901D8` whose second topic is the `permissionId` records its grant when the first topic is `0x84b07255c6c3e177513e059044c77d305a6aecf39fbe512d64dcd3cebb59d5ea` (`PermissionApproved`), and its revoke when it is `0x4e675315fe96944f365f4da1440d600a41b31e9484ae6cc0fd9fc7cd4773af67` (`PermissionRevoked`). The manager emits other events with the same second topic, so match both topics. Finding no match in the batches you read does not prove that nothing landed.
+
+   A batch with status `100` can have landed too. It moves to `200` when the page that sent it asks the proxy to check it after the wait, or when the proxy's settlement job finds it, and that job can be off. The replaced page never asks. Look such a batch up by its `id`, which is its userOpHash:
+
+   ```bash
+   jaw rpc call eth_getUserOperationReceipt '["0xBATCH_ID"]' -c 84532 -o json
+   ```
+
+   A found batch has its transaction receipt under `receipt`, with the manager's logs. The bundler only finds recent operations: one it found 1,000 blocks back answered `null` about an hour later. So `null` does not mean the batch failed. Search the manager's logs instead, or take the batch to the owner as unknown.
+
+   Search the logs by topic. A revoke is the `PermissionRevoked` topic followed by the `permissionId`. A grant missing from `wallet_getPermissions` has no `permissionId` to match, and you cannot recompute it, since the grant hashes a random salt. Search it by the `PermissionApproved` topic alone, on the chain the grant was sent on, which is the `-c` of the failed command or the default chain. Start from a block shortly before the failed command. From `0x0`, the CLI timed out after 120 seconds on Base Sepolia. Base and Base Sepolia make a block every 2 seconds, so go back 43200 blocks per day from the current block, and pass the result in hex:
+
+   ```bash
+   jaw rpc call eth_blockNumber -c 84532 -o json
+   jaw rpc call eth_getLogs '[{"address":"0xf1b40E3D5701C04d86F7828f0EB367B9C90901D8","topics":["0x84b07255c6c3e177513e059044c77d305a6aecf39fbe512d64dcd3cebb59d5ea"],"fromBlock":"0xFROM_BLOCK","toBlock":"latest"}]' -c 84532 -o json
+   ```
+
+   The account is not a topic, so this returns grants of every account. In each log's `data`, the 32-byte words after the first one hold `account`, `spender`, `start` and `end`, in that order. Keep the logs whose `account` is the wallet, then match `spender` and `end` against what the failed command asked for, as in step 3. A match's second topic is its `permissionId`.
 
    When the list and the chain disagree, show both to the owner and let them decide. Do not grant or revoke again on the list alone.
 2. After `jaw rpc call wallet_grantPermissions`, a permission whose `spender` is the one you asked for and whose `end` equals the `expiry` you passed means the grant went through. Store its `permissionId` and do not grant again.
