@@ -198,11 +198,11 @@ jaw rpc call wallet_getCallsStatus '"0xBATCH_ID"' -o json
 
 ### wallet_getCallsHistory
 
-Get the history of all submitted batches.
+Get the history of the account's submitted batches, newest first.
 
-**Params:** none
+**Params:** none, or `[{ chainId?, limit?, index?, sort? }]`. Without `chainId` it returns every chain, and without `limit` it returns 20 batches. `index` is a pagination cursor and `sort` is `desc` (default) or `asc`.
 
-**Returns:** array of batch objects with status and receipts
+**Returns:** array of batch objects with `id`, `index`, `status`, `timestamp`, `chainId` and, once mined, `transactionHash`. Read the receipt with `eth_getTransactionReceipt`.
 
 ```bash
 jaw rpc call wallet_getCallsHistory -o json
