@@ -90,7 +90,13 @@ The owner may have approved the call on the first page before it was replaced, s
 
 1. Look for the call in `jaw rpc call wallet_getCallsHistory -o json`, or check the balance or contract state it would have changed.
 2. If it is there, act on its `status`:
-   - `100`: still pending. Poll it with `wallet_getCallsStatus` and do not send it again.
+   - `100`: not settled, which does not mean it has not landed. A batch moves to `200` when the page that sent it reports back after the wait, or when the proxy's settlement job finds it, and that job can be off. The replaced page never reports, so a mined batch can stay at `100`. Look it up by its `id`, which is its userOpHash, on the batch's chain:
+
+     ```bash
+     jaw rpc call eth_getUserOperationReceipt '["0xBATCH_ID"]' -c 84532 -o json
+     ```
+
+     A receipt means it was included: `success` says whether its calls went through. `null` does not mean it failed, since the bundler only finds recent operations. Then check the state it would have changed, or take it to the owner as unknown. Do not send it again.
    - `200`: it went through. Never send it again.
    - `500`: it was included onchain and reverted, and its gas was paid. Sent again unchanged, it will usually revert for the same reason and pay gas again. Find out why it reverted before sending anything.
 
