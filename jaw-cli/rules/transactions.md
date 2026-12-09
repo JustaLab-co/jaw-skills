@@ -78,6 +78,31 @@ jaw rpc call wallet_getCallsStatus '"0xBATCH_ID"' -o json
 
 EIP-5792 status codes: `100` = pending, `200` = completed, `400` = offchain failure, `500` = onchain revert.
 
+### Outcome unknown
+
+If another page replaces the approval page while `wallet_sendCalls` or `eth_sendTransaction` waits for it, the CLI fails with:
+
+```
+Outcome unknown: <method> reached an approval page that was then replaced, so it may already have been carried out. Check the account before retrying.
+```
+
+The owner may have approved the call on the first page before it was replaced, so the transaction may already be on chain. The CLI never resends these methods to the new page, and you should not either until you know what happened:
+
+1. Look for the call in `jaw rpc call wallet_getCallsHistory -o json`, or check the balance or contract state it would have changed.
+2. If it is there, act on its `status`:
+   - `100`: not settled, which does not mean it has not landed. A batch moves to `200` when the page that sent it reports back after the wait, or when the proxy's settlement job finds it, and that job can be off. The replaced page never reports, so a mined batch can stay at `100`. Look it up by its `id`, which is its userOpHash, on the batch's chain:
+
+     ```bash
+     jaw rpc call eth_getUserOperationReceipt '["0xBATCH_ID"]' -c 84532 -o json
+     ```
+
+     A receipt means it was included: `success` says whether its calls went through. `null` does not mean it failed, since the bundler only finds recent operations. Then check the state it would have changed, or take it to the owner as unknown. Do not send it again.
+   - `200`: it went through. Never send it again.
+   - `500`: it was included onchain and reverted, and its gas was paid. Sent again unchanged, it will usually revert for the same reason and pay gas again. Find out why it reverted before sending anything.
+
+   `wallet_getCallsHistory` only reports `100`, `200` and `500`. A `400` comes from `wallet_getCallsStatus` and means the call failed offchain and was never included, so nothing changed and you can send it again.
+3. If it is not there, send it once more only when the state it would have changed is unchanged.
+
 ### Get transaction history
 
 ```bash
@@ -114,4 +139,5 @@ All the same patterns work, batching and ERC-20 included: add `--session`. See <
 - You MUST pass `-o json` when the output will be parsed programmatically
 - Do NOT send `value` for ERC-20 transfers — the token amount goes in the ABI-encoded `data`, not `value`
 - Do NOT omit `"to"` for contract calls — it is always required
+- Do NOT resend a call that failed with `Outcome unknown`. Check the account first, see above
 - When using `--session`, do NOT pass `permissionId` manually — it is auto-injected from session config
