@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - run: node --test scripts/*.test.mjs
+      - run: node --test scripts/*.test.mjs tools/commits/*.test.mjs
       - run: node scripts/check-tools.mjs
       - name: Pin is the latest CLI release
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

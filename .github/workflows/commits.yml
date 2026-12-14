@@ -1,0 +1,67 @@
+# from ci-checks@023fc5b workflows/commits.yml
+# Checks the messages of the commits a PR adds, for commits the owner wrote:
+# a conventional header, at most 10 words in the subject, no body, and no AI
+# trailer or session link. Teammates' commits and merge commits are not
+# checked. Every rule warns; list rules in --block to make them fail the job.
+#
+# The commits are read with gh, so the PR's files are never run. The script
+# runs from the base commit, so a PR cannot loosen the copy that checks it,
+# except the PR that adds it, which runs its own copy.
+#
+# Before turning a rule to block, replay it over past commits from a clone:
+#   node tools/commits/check-commits.mjs --replay <owner/repo> --since <YYYY-MM-DD> --ref main --owner <login>
+
+name: Commits
+
+on:
+  pull_request:
+    # edited covers a change of base branch, which changes the commit list.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  commits:
+    name: Commits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # list the PR's commits
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+          sparse-checkout: |
+            tools/commits
+            commitlint.config.mjs
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: head
+          persist-credentials: false
+          sparse-checkout: tools/commits
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      # Adapt: --owner. The allowed scopes are the scope-enum of
+      # commitlint.config.mjs on the base commit; with no such file any scope
+      # passes. When the base commit lacks either script, both come from head.
+      - name: Check commit messages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dir=base/tools/commits
+          [ -f "$dir/check-commits.mjs" ] && [ -f "$dir/scopes.mjs" ] || dir=head/tools/commits
+          [ -f "$dir/check-commits.mjs" ] && [ -f "$dir/scopes.mjs" ] || { echo "::error::tools/commits/check-commits.mjs or scopes.mjs is missing"; exit 2; }
+          scopes=$(node "$dir/scopes.mjs" base/commitlint.config.mjs)
+          node "$dir/check-commits.mjs" --owner mariano-aguero --scopes "$scopes"
